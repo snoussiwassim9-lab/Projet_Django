@@ -10,7 +10,7 @@ class Expedition(models.Model):
     ville_depart=models.CharField(max_length=200)
     ville_arrive=models.CharField(max_length=200)
     poids_kg = models.DecimalField(
-        max_digits=4,
+        max_digits=10,
         decimal_places=3,
         validators=[MinValueValidator(0)]
 )
