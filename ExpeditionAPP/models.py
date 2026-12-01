@@ -1,6 +1,7 @@
 from django.db import models
 from django.core.validators import MinLengthValidator, MaxLengthValidator, RegexValidator, MinValueValidator
 from django.core.exceptions import ValidationError
+from django.urls import reverse
 from django.utils import timezone
 from EntrepriseAPP.models import Entreprise
 # Create your models here.
@@ -19,6 +20,12 @@ class Expedition(models.Model):
     created_at=models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     entreprise = models.ForeignKey(Entreprise, on_delete=models.CASCADE, related_name='expeditions')
+
+    def __str__(self):
+        return self.reference
+
+    def get_absolute_url(self):
+        return reverse('expeditions:detail', args=[self.reference])
 
     @classmethod
     def _generate_reference(cls):

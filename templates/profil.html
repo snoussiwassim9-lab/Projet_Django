@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}Mon profil{% endblock %}
+
+{% block content %}
+<h1>Mon profil</h1>
+
+<ul>
+    <li>Identifiant : {{ user.user_id }}</li>
+    <li>Nom d'utilisateur : {{ user.username }}</li>
+    <li>Nom complet : {{ user.get_full_name|default:"Non renseigne" }}</li>
+    <li>E-mail : {{ user.email }}</li>
+    <li>Telephone : {{ user.telephone|default:"Non renseigne" }}</li>
+    <li>Profil : {{ user.get_role_display }}</li>
+    <li>Membre depuis : {{ user.created_at|date:"d/m/Y" }}</li>
+</ul>
+
+<h2>Mon entreprise</h2>
+{% if entreprise %}
+    <p><a href="{% url 'entreprises:detail' entreprise.pk %}">{{ entreprise.rasion_social }}</a> ({{ entreprise.get_type_entreprise_display }})</p>
+{% else %}
+    <p>Aucune entreprise associee. <a href="{% url 'entreprises:creer' %}">Creer une entreprise</a></p>
+{% endif %}
+
+<hr>
+<a href="{% url 'entreprises:modifier_profil' %}">Modifier mes informations</a> |
+<a href="{% url 'entreprises:supprimer_profil' %}">Supprimer mon compte</a>
+{% endblock %}

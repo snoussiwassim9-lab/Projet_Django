@@ -1,10 +1,15 @@
-from .views import home, welcome, listExpeditions, detailExpedition, deleteExpedition
 from django.urls import path
 
+from . import views
+
+app_name = 'expeditions'
+
 urlpatterns = [
-    path('home/', home , name="home"),
-    path('w/<str:name>/', welcome, name="welcomeFunction"),
-    path('list/',listExpeditions,name="list"),
-    path('detail/<int:id>/', detailExpedition, name="detail"),
-    path('delete/<int:id>/', deleteExpedition, name="delete"),
+    path('', views.liste_expeditions, name='liste'),
+    path('home/', views.home, name='home'),
+    path('w/<str:name>/', views.welcome, name='welcome'),
+    path('nouvelle/', views.ExpeditionCreateView.as_view(), name='creer'),
+    path('<str:reference>/', views.detail_expedition, name='detail'),
+    path('<str:reference>/modifier/', views.ExpeditionUpdateView.as_view(), name='modifier'),
+    path('<str:reference>/supprimer/', views.supprimer_expedition, name='supprimer'),
 ]

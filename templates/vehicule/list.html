@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block title %}Vehicules{% endblock %}
+
+{% block content %}
+<h1>Vehicules ({{ vehicules|length }})</h1>
+
+<p><a href="{% url 'vehicules:creer' %}">+ Nouveau vehicule</a></p>
+
+<ul>
+    {% for vehicule in vehicules %}
+        <li>
+            <a href="{% url 'vehicules:detail' vehicule.pk %}">{{ vehicule.immatriculation|upper }}</a>
+            - type {{ vehicule.get_type_vehicule_display }}
+            - {{ vehicule.capacite_kg }} kg
+            - {{ vehicule.entreprise }}
+            - {{ vehicule.Disponible|yesno:"disponible,indisponible" }}
+        </li>
+    {% empty %}
+        <li>Aucun vehicule enregistre.</li>
+    {% endfor %}
+</ul>
+{% endblock %}

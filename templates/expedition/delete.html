@@ -1,16 +1,15 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Delete {{ expedition.reference }}</title>
-</head>
-<body>
-    <h1>Delete expedition {{ expedition.reference }} ?</h1>
-    <p>{{ expedition.ville_depart }} - {{ expedition.ville_arrive }} ({{ expedition.entreprise }})</p>
-    <form method="post">
-        {% csrf_token %}
-        <button type="submit">Yes, delete</button>
-        <a href="{% url 'detail' expedition.id %}">Cancel</a>
-    </form>
-</body>
-</html>
+{% extends "base.html" %}
+
+{% block title %}Supprimer {{ expedition.reference }}{% endblock %}
+
+{% block content %}
+<h1>Supprimer l'expedition {{ expedition.reference }} ?</h1>
+<p>{{ expedition.ville_depart }} &rarr; {{ expedition.ville_arrive }} ({{ expedition.entreprise }})</p>
+<p>Toutes les offres liees a cette expedition seront aussi supprimees.</p>
+
+<form method="post">
+    {% csrf_token %}
+    <button type="submit">Oui, supprimer</button>
+    <a href="{% url 'expeditions:detail' expedition.reference %}">Annuler</a>
+</form>
+{% endblock %}

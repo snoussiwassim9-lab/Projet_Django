@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block title %}Offres{% endblock %}
+
+{% block content %}
+<h1>Offres ({{ offres|length }})</h1>
+
+<p><a href="{% url 'offres:creer' %}">+ Nouvelle offre</a></p>
+
+<ul>
+    {% for offre in offres %}
+        <li>
+            <a href="{% url 'offres:detail' offre.pk %}">Offre #{{ offre.pk }}</a>
+            - expedition {{ offre.expedition.reference }}
+            - {{ offre.prix|floatformat:2 }} TND en {{ offre.delai_jours }} jour{{ offre.delai_jours|pluralize }}
+            - {{ offre.transporteur }} ({{ offre.vehicule.immatriculation }})
+            - proposee le {{ offre.date_proposition|date:"d/m/Y" }}
+            [{{ offre.get_statut_display|capfirst }}]
+        </li>
+    {% empty %}
+        <li>Aucune offre pour le moment.</li>
+    {% endfor %}
+</ul>
+{% endblock %}

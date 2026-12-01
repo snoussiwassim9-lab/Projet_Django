@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block title %}Inscription{% endblock %}
+
+{% block content %}
+<h1>Creer un compte</h1>
+
+<form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Creer mon compte</button>
+</form>
+
+<p>Deja inscrit ? <a href="{% url 'login' %}">Se connecter</a></p>
+{% endblock %}

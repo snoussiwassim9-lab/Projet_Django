@@ -1,21 +1,39 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Expedition {{ expedition.reference }}</title>
-</head>
-<body>
-    <h1>Expedition {{ expedition.reference }}</h1>
-    <ul>
-        <li>Entreprise : {{ expedition.entreprise }}</li>
-        <li>Depart : {{ expedition.ville_depart }}</li>
-        <li>Arrivee : {{ expedition.ville_arrive }}</li>
-        <li>Poids : {{ expedition.poids_kg }}</li>
-        <li>Date souhaitee : {{ expedition.date_souhaitee }}</li>
-        <li>Statut : {{ expedition.get_statut_display }}</li>
-        <li>Description : {{ expedition.description }}</li>
-    </ul>
-    <a href="{% url 'list' %}">Back to list</a> |
-    <a href="{% url 'delete' expedition.id %}">Delete</a>
-</body>
-</html>
+{% extends "base.html" %}
+
+{% block title %}Expedition {{ expedition.reference }}{% endblock %}
+
+{% block content %}
+<h1>Expedition {{ expedition.reference }}</h1>
+
+<ul>
+    <li>Entreprise : <a href="{% url 'entreprises:detail' expedition.entreprise.pk %}">{{ expedition.entreprise }}</a></li>
+    <li>Trajet : {{ expedition.ville_depart|title }} &rarr; {{ expedition.ville_arrive|title }}</li>
+    <li>Poids : {{ expedition.poids_kg|floatformat:2 }} kg</li>
+    <li>Date souhaitee : {{ expedition.date_souhaitee|date:"l d F Y" }}</li>
+    <li>Statut : {{ expedition.get_statut_display|capfirst }}</li>
+    <li>Creee il y a {{ expedition.created_at|timesince }}</li>
+</ul>
+
+<h2>Description</h2>
+<p>{{ expedition.description|default:"Aucune description."|linebreaksbr }}</p>
+
+<h2>Offres recues ({{ offres|length }})</h2>
+<ul>
+    {% for offre in offres %}
+        <li>
+            <a href="{% url 'offres:detail' offre.pk %}">{{ offre.prix|floatformat:2 }} TND</a>
+            par {{ offre.transporteur }} - vehicule {{ offre.vehicule.immatriculation }}
+            - {{ offre.delai_jours }} jour{{ offre.delai_jours|pluralize }}
+            [{{ offre.get_statut_display }}]
+        </li>
+    {% empty %}
+        <li>Aucune offre pour cette expedition.</li>
+    {% endfor %}
+</ul>
+<p><a href="{% url 'offres:creer' %}?expedition={{ expedition.pk }}">+ Proposer une offre</a></p>
+
+<hr>
+<a href="{% url 'expeditions:liste' %}">Retour a la liste</a> |
+<a href="{% url 'expeditions:modifier' expedition.reference %}">Modifier</a> |
+<a href="{% url 'expeditions:supprimer' expedition.reference %}">Supprimer</a>
+{% endblock %}

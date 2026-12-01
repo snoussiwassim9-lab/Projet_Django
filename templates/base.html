@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>{% block title %}TransConnect{% endblock %} - TransConnect</title>
+</head>
+<body>
+    <header>
+        <strong>TransConnect</strong>
+        <nav>
+            <a href="{% url 'expeditions:liste' %}">Expeditions</a> |
+            <a href="{% url 'vehicules:liste' %}">Vehicules</a> |
+            <a href="{% url 'offres:liste' %}">Offres</a> |
+            <a href="{% url 'entreprises:liste' %}">Entreprises</a> |
+            {% if user.is_authenticated %}
+                <a href="{% url 'entreprises:profil' %}">Mon profil ({{ user.username }})</a>
+                <form method="post" action="{% url 'logout' %}" style="display:inline">
+                    {% csrf_token %}
+                    <button type="submit">Deconnexion</button>
+                </form>
+            {% else %}
+                <a href="{% url 'login' %}">Connexion</a> |
+                <a href="{% url 'register' %}">Inscription</a>
+            {% endif %}
+        </nav>
+        <hr>
+    </header>
+
+    {% if messages %}
+        <ul>
+            {% for message in messages %}
+                <li>{{ message }}</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block title %}Vehicule {{ vehicule.immatriculation }}{% endblock %}
+
+{% block content %}
+<h1>Vehicule {{ vehicule.immatriculation|upper }}</h1>
+
+<ul>
+    <li>Entreprise : <a href="{% url 'entreprises:detail' vehicule.entreprise.pk %}">{{ vehicule.entreprise }}</a></li>
+    <li>Type : {{ vehicule.get_type_vehicule_display }}</li>
+    <li>Capacite : {{ vehicule.capacite_kg }} kg</li>
+    <li>Disponible : {{ vehicule.Disponible|yesno:"Oui,Non" }}</li>
+    <li>Ajoute le : {{ vehicule.created_at|date:"d/m/Y H:i" }}</li>
+</ul>
+
+<h2>Offres utilisant ce vehicule ({{ offres|length }})</h2>
+<ul>
+    {% for offre in offres %}
+        <li>
+            <a href="{% url 'offres:detail' offre.pk %}">Offre #{{ offre.pk }}</a>
+            pour {{ offre.expedition.reference }} - {{ offre.prix|floatformat:2 }} TND
+            [{{ offre.get_statut_display }}]
+        </li>
+    {% empty %}
+        <li>Aucune offre pour ce vehicule.</li>
+    {% endfor %}
+</ul>
+
+<hr>
+<a href="{% url 'vehicules:liste' %}">Retour a la liste</a> |
+<a href="{% url 'vehicules:modifier' vehicule.pk %}">Modifier</a> |
+<a href="{% url 'vehicules:supprimer' vehicule.pk %}">Supprimer</a>
+{% endblock %}

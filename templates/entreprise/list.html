@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block title %}Entreprises{% endblock %}
+
+{% block content %}
+<h1>Entreprises ({{ entreprises|length }})</h1>
+
+<p><a href="{% url 'entreprises:creer' %}">+ Nouvelle entreprise</a></p>
+
+<ul>
+    {% for entreprise in entreprises %}
+        <li>
+            <a href="{% url 'entreprises:detail' entreprise.pk %}">{{ entreprise.rasion_social }}</a>
+            - {{ entreprise.get_type_entreprise_display }}
+            - MF {{ entreprise.matricule_fiscal|upper }}
+            - gerant : {{ entreprise.gerant.username }}
+            <br>
+            <small>{{ entreprise.adresse|truncatechars:60 }}</small>
+        </li>
+    {% empty %}
+        <li>Aucune entreprise enregistree.</li>
+    {% endfor %}
+</ul>
+{% endblock %}

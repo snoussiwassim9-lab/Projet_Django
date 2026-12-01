@@ -1,4 +1,5 @@
 from django.db import models
+from django.urls import reverse
 from EntrepriseAPP.models import Entreprise
 from django.core.validators import MinValueValidator
 
@@ -11,3 +12,9 @@ class Vehicule(models.Model):
     created_at=models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     entreprise = models.ForeignKey(Entreprise,on_delete=models.CASCADE)
+
+    def __str__(self):
+        return f"{self.immatriculation} ({self.entreprise})"
+
+    def get_absolute_url(self):
+        return reverse('vehicules:detail', args=[self.pk])

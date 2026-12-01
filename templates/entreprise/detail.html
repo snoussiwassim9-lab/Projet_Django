@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% block title %}{{ entreprise.rasion_social }}{% endblock %}
+
+{% block content %}
+<h1>{{ entreprise.rasion_social }}</h1>
+
+<ul>
+    <li>Type : {{ entreprise.get_type_entreprise_display }}</li>
+    <li>Matricule fiscal : {{ entreprise.matricule_fiscal|upper }}</li>
+    <li>Gerant : {{ entreprise.gerant.get_full_name|default:entreprise.gerant.username }} ({{ entreprise.gerant.email }})</li>
+    <li>Inscrite le : {{ entreprise.created_at|date:"d/m/Y" }}</li>
+</ul>
+
+<h2>Adresse</h2>
+<p>{{ entreprise.adresse|linebreaksbr }}</p>
+
+{% if entreprise.type_entreprise == 'c' %}
+    <h2>Expeditions ({{ expeditions|length }})</h2>
+    <ul>
+        {% for expedition in expeditions %}
+            <li>
+                <a href="{% url 'expeditions:detail' expedition.reference %}">{{ expedition.reference }}</a>
+                - {{ expedition.ville_depart }} &rarr; {{ expedition.ville_arrive }}
+                [{{ expedition.get_statut_display }}]
+            </li>
+        {% empty %}
+            <li>Aucune expedition.</li>
+        {% endfor %}
+    </ul>
+{% else %}
+    <h2>Vehicules ({{ vehicules|length }})</h2>
+    <ul>
+        {% for vehicule in vehicules %}
+            <li>
+                <a href="{% url 'vehicules:detail' vehicule.pk %}">{{ vehicule.immatriculation }}</a>
+                - {{ vehicule.capacite_kg }} kg - {{ vehicule.Disponible|yesno:"disponible,indisponible" }}
+            </li>
+        {% empty %}
+            <li>Aucun vehicule.</li>
+        {% endfor %}
+    </ul>
+
+    <h2>Offres proposees ({{ offres|length }})</h2>
+    <ul>
+        {% for offre in offres %}
+            <li>
+                <a href="{% url 'offres:detail' offre.pk %}">Offre #{{ offre.pk }}</a>
+                pour {{ offre.expedition.reference }} - {{ offre.prix|floatformat:2 }} TND
+                [{{ offre.get_statut_display }}]
+            </li>
+        {% empty %}
+            <li>Aucune offre.</li>
+        {% endfor %}
+    </ul>
+{% endif %}
+
+<hr>
+<a href="{% url 'entreprises:liste' %}">Retour a la liste</a> |
+<a href="{% url 'entreprises:modifier' entreprise.pk %}">Modifier</a> |
+<a href="{% url 'entreprises:supprimer' entreprise.pk %}">Supprimer</a>
+{% endblock %}

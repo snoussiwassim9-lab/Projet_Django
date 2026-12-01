@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block title %}Supprimer mon compte{% endblock %}
+
+{% block content %}
+<h1>Supprimer mon compte ?</h1>
+<p>Cette action est definitive et vous deconnectera.</p>
+{% if entreprise %}
+    <p>Votre entreprise "{{ entreprise.rasion_social }}" sera aussi supprimee, avec ses expeditions, vehicules et offres.</p>
+{% endif %}
+{% if erreur %}
+    <p><strong>{{ erreur }}</strong></p>
+{% endif %}
+
+<form method="post">
+    {% csrf_token %}
+    <label>
+        <input type="checkbox" name="confirm_delete" value="yes" required>
+        Je comprends que cette suppression est definitive.
+    </label>
+    <br>
+    <button type="submit">Confirmer la suppression</button>
+    <a href="{% url 'entreprises:profil' %}">Garder mon compte</a>
+</form>
+{% endblock %}

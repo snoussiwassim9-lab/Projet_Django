@@ -1,23 +1,33 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Expeditions</title>
-</head>
-<body>
-    <h1>Expeditions List</h1>
-    <ul>
-    {% for expedition in list %}
-        <li>
-            <a href="{% url 'detail' expedition.id %}">
-                {{expedition.reference}} - {{expedition.entreprise}}
-            </a>
-        </li>
-        {% empty %}
-            No Expedtion
+{% extends "base.html" %}
 
+{% block title %}Expeditions{% endblock %}
+
+{% block content %}
+<h1>Expeditions ({{ expeditions|length }})</h1>
+
+<p>
+    Filtrer :
+    <a href="?statut=tous">Toutes</a>
+    {% for code, libelle in statuts %}
+        | {% if code == statut_courant %}<strong>{{ libelle|capfirst }}</strong>{% else %}<a href="?statut={{ code }}">{{ libelle|capfirst }}</a>{% endif %}
     {% endfor %}
-    </ul>
+</p>
 
-</body>
-</html>
+<p><a href="{% url 'expeditions:creer' %}">+ Nouvelle expedition</a></p>
+
+<ul>
+    {% for expedition in expeditions %}
+        <li>
+            <a href="{% url 'expeditions:detail' expedition.reference %}">{{ expedition.reference }}</a>
+            - {{ expedition.ville_depart|title }} &rarr; {{ expedition.ville_arrive|title }}
+            ({{ expedition.poids_kg|floatformat:2 }} kg, souhaitee le {{ expedition.date_souhaitee|date:"d/m/Y" }})
+            - {{ expedition.entreprise|upper }}
+            [{{ expedition.get_statut_display }}]
+            <br>
+            <small>{{ expedition.description|default:"Aucune description fournie."|truncatewords:15 }}</small>
+        </li>
+    {% empty %}
+        <li>Aucune expedition pour ce filtre.</li>
+    {% endfor %}
+</ul>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% block title %}Supprimer {{ entreprise.rasion_social }}{% endblock %}
+
+{% block content %}
+<h1>Supprimer l'entreprise {{ entreprise.rasion_social }} ?</h1>
+<p>Les donnees suivantes seront aussi supprimees :</p>
+<ul>
+    <li>{{ nb_expeditions }} expedition{{ nb_expeditions|pluralize }}</li>
+    <li>{{ nb_vehicules }} vehicule{{ nb_vehicules|pluralize }}</li>
+    <li>{{ nb_offres }} offre{{ nb_offres|pluralize }}</li>
+</ul>
+
+<form method="post">
+    {% csrf_token %}
+    <button type="submit">Oui, supprimer</button>
+    <a href="{% url 'entreprises:detail' entreprise.pk %}">Annuler</a>
+</form>
+{% endblock %}

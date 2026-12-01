@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+
+{% block title %}Supprimer {{ vehicule.immatriculation }}{% endblock %}
+
+{% block content %}
+<h1>Supprimer le vehicule {{ vehicule.immatriculation }} ?</h1>
+<p>{{ vehicule.entreprise }} - {{ vehicule.capacite_kg }} kg</p>
+{% if nb_offres %}
+    <p>Attention : {{ nb_offres }} offre{{ nb_offres|pluralize }} liee{{ nb_offres|pluralize }} a ce vehicule {{ nb_offres|pluralize:"sera,seront" }} aussi supprimee{{ nb_offres|pluralize }}.</p>
+{% endif %}
+
+<form method="post">
+    {% csrf_token %}
+    <button type="submit">Oui, supprimer</button>
+    <a href="{% url 'vehicules:detail' vehicule.pk %}">Annuler</a>
+</form>
+{% endblock %}

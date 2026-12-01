@@ -1,4 +1,5 @@
 from django.db import models
+from django.urls import reverse
 from VehiculeAPP.models import Vehicule
 from ExpeditionAPP.models import Expedition
 from EntrepriseAPP.models import Entreprise
@@ -15,7 +16,12 @@ class Offre(models.Model) :
     expedition=models.ForeignKey(Expedition,on_delete=models.CASCADE)
     transporteur=models.ForeignKey(Entreprise,on_delete=models.CASCADE)
     vehicule=models.ForeignKey(Vehicule,on_delete=models.CASCADE)
-    
+
+    def __str__(self):
+        return f"Offre #{self.pk} - {self.expedition} ({self.prix} TND)"
+
+    def get_absolute_url(self):
+        return reverse('offres:detail', args=[self.pk])
 
 
 

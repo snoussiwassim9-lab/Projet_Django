@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block title %}{% if object %}Modifier {{ object.immatriculation }}{% else %}Nouveau vehicule{% endif %}{% endblock %}
+
+{% block content %}
+<h1>{% if object %}Modifier le vehicule {{ object.immatriculation }}{% else %}Nouveau vehicule{% endif %}</h1>
+
+<form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Enregistrer</button>
+    {% if object %}
+        <a href="{% url 'vehicules:detail' object.pk %}">Annuler</a>
+    {% else %}
+        <a href="{% url 'vehicules:liste' %}">Annuler</a>
+    {% endif %}
+</form>
+{% endblock %}
