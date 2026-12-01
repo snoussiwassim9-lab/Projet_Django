@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
 # usage (Git Bash, serveur lance) : bash scripts/api_tests.sh  -> rejoue les tableaux A2 / A2.1 avec curl
+# Depuis le workshop Securite, l'API exige une authentification : on appelle
+# l'API en tant que chargeur_a (mot de passe lu dans .env, jamais affiche).
+set -a; . ./.env; set +a
+AUTH=(-u "chargeur_a:$TEST_PASSWORD_CHARGEUR_A")
 B=http://127.0.0.1:8000/api/expeditions
 J='-H Content-Type:application/json'
 VALID='{"ville_depart":"Sfax","ville_arrive":"Tunis","poids_kg":"850.00","date_souhaitee":"2027-03-20","description":"Palettes de carreaux de ceramique","entreprise":1,"statut":"e"}'
 show() { # $1 label, then curl args
   label=$1; shift
-  out=$(curl -s -o api_body.txt -w '%{http_code}' "$@")
+  out=$(curl -s -o api_body.txt -w '%{http_code}' "${AUTH[@]}" "$@")
   body=$(head -c 400 api_body.txt | tr -d '\n')
   if [[ $body == *"<title>"* ]]; then body=$(grep -o '<title>[^<]*' api_body.txt | head -1 | sed 's/<title>//; s/^ *//'); fi
   printf '%-44s -> %s  %s\n' "$label" "$out" "${body:0:230}"
@@ -27,10 +31,10 @@ show "10 DELETE (2e fois)" -X DELETE $B/$ID/
 
 echo "===== Tableau A2.1 (regles de validation, POST) ====="
 for case in '1 Jeu valide|{}' '2 poids_kg=-5|{"poids_kg":"-5"}' '3 poids_kg=0|{"poids_kg":"0"}' \
-            '4 entreprise transporteur (pk 2)|{"entreprise":2}' '5 ville_arrive=ville_depart|{"ville_arrive":" sfax "}' \
+            '4 entreprise=2 (ignore : read-only)|{"entreprise":2}' '5 ville_arrive=ville_depart|{"ville_arrive":" sfax "}' \
             '6 date_souhaitee passee|{"date_souhaitee":"2020-01-01"}'; do
   show "${case%%|*}" -X POST $J -d "$(with "${case#*|}")" $B/
-  id=$(jid); [ -n "$id" ] && curl -s -o /dev/null -X DELETE $B/$id/ && echo "   (nettoyage : DELETE $id)"
+  id=$(jid); [ -n "$id" ] && curl -s -o /dev/null "${AUTH[@]}" -X DELETE $B/$id/ && echo "   (nettoyage : DELETE $id)"
 done
 echo "===== Router ====="
 show "GET /api/ (racine DefaultRouter)" http://127.0.0.1:8000/api/

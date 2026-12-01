@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
 # usage (Git Bash, serveur lance, depuis la racine du projet) : bash scripts/api_tests_vehicules.sh
 # Rejoue les tableaux de tests de l'API Vehicule avec curl.
+# Depuis le workshop Securite, l'API exige une authentification : on appelle
+# l'API en tant que transporteur_a (mot de passe lu dans .env, jamais affiche).
+set -a; . ./.env; set +a
+AUTH=(-u "transporteur_a:$TEST_PASSWORD_TRANSPORTEUR_A")
 B=http://127.0.0.1:8000/api/vehicules
 J='-H Content-Type:application/json'
 TRANSPORTEUR=2; CHARGEUR=1
 VALID='{"immatriculation":"512TU3344","type_vehicule":"A","Disponible":true,"capacite_kg":8000,"entreprise":2}'
 show() {
   label=$1; shift
-  out=$(curl -s -o api_body.txt -w '%{http_code}' "$@")
+  out=$(curl -s -o api_body.txt -w '%{http_code}' "${AUTH[@]}" "$@")
   body=$(head -c 400 api_body.txt | tr -d '\n')
   if [[ $body == *"<title>"* ]]; then body=$(grep -o '<title>[^<]*' api_body.txt | head -1 | sed 's/<title>//; s/^ *//'); fi
   printf '%-44s -> %s  %s\n' "$label" "$out" "${body:0:230}"
@@ -34,7 +38,7 @@ for case in '1 Jeu valide|{}' '2 capacite_kg=0|{"capacite_kg":0}' '3 capacite_kg
             '6 immatriculation existante 123TU4567|{"immatriculation":"123TU4567"}' \
             '7 meme immat. autre casse/espaces|{"immatriculation":" 123 tu 4567 "}'; do
   show "${case%%|*}" -X POST $J -d "$(with "${case#*|}")" $B/
-  id=$(jid); [ -n "$id" ] && curl -s -o /dev/null -X DELETE $B/$id/ && echo "   (nettoyage : DELETE $id)"
+  id=$(jid); [ -n "$id" ] && curl -s -o /dev/null "${AUTH[@]}" -X DELETE $B/$id/ && echo "   (nettoyage : DELETE $id)"
 done
 echo "===== PATCH sur un vehicule existant (pk 1) ====="
 show "PATCH entreprise=chargeur" -X PATCH $J -d '{"entreprise":1}' $B/1/

@@ -18,7 +18,15 @@ uv run python manage.py runserver
 
 ## API REST
 
-L'API est construite avec Django REST Framework. Elle est **volontairement ouverte** (aucune authentification) : sa sécurisation fait l'objet du workshop suivant.
+L'API est construite avec Django REST Framework. Depuis le workshop Sécurité, **toute l'API exige un utilisateur authentifié** (voir « Workshop Sécurité — Partie A »).
+
+Trois méthodes d'authentification sont acceptées :
+
+| Méthode | Comment l'utiliser |
+|---|---|
+| Token DRF | `POST /api/auth/token/` avec `{"username": "...", "password": "..."}`, qui renvoie `{"token": "..."}`. Ensuite, envoyer l'en-tête `Authorization: Token <token>`. |
+| Session | Lien **Log in** de la Browsable API (`/api-auth/login/`) |
+| Basic | `curl -u <username>:<mot_de_passe> ...` (à n'utiliser qu'en HTTPS) |
 Le code de l'API est séparé des vues MVT : `serializers.py` et `api_views.py` dans chaque application, et les routes sont déclarées dans `config/urls.py` via un `DefaultRouter`.
 
 | Méthode | Endpoint | Action | Codes |
@@ -53,7 +61,7 @@ curl -i -X POST http://127.0.0.1:8000/api/expeditions/ \
 
 Les ressources `offres` (avec `/api/expeditions/{id}/offres/`) et `entreprises` (lecture seule) seront exposées dans la suite du workshop. Leurs fichiers `serializers.py` et `api_views.py` sont déjà créés.
 
-Une fois le serveur lancé, `scripts/api_tests.sh` (expéditions) et `scripts/api_tests_vehicules.sh` (véhicules) rejouent tous les tests ci-dessous avec `curl`.
+Une fois le serveur lancé, `scripts/api_tests.sh` (expéditions) et `scripts/api_tests_vehicules.sh` (véhicules) rejouent tous les tests ci-dessous avec `curl`. Depuis le workshop Sécurité, ils s'authentifient en tant que `chargeur_a` et `transporteur_a`, avec les mots de passe lus dans `.env`.
 
 ---
 
@@ -285,3 +293,59 @@ Toutes les requêtes ci-dessous sont **anonymes** : pas de `-u`, pas d'en-tête 
 1. **Aucune authentification.** N'importe qui, sans compte, peut lire, créer, modifier et supprimer toutes les ressources de l'API. L'API ne sait pas *qui* l'appelle, donc elle ne peut ni tracer ni bloquer quoi que ce soit.
 2. **Aucune autorisation (ni par rôle, ni par propriétaire).** Rien ne vérifie *ce que* l'appelant a le droit de faire. Un client peut supprimer ou modifier les expéditions et les véhicules des autres entreprises (`DELETE /api/expeditions/2/` → 204). Rien n'empêche non plus un transporteur de créer une expédition, ou un chargeur de créer un véhicule : le rôle n'est jamais contrôlé.
 3. **C'est le client qui choisit le champ `entreprise`.** Le propriétaire de la ressource est lu dans le corps de la requête au lieu d'être déduit de l'utilisateur authentifié. N'importe qui peut donc publier une expédition, ou enregistrer un véhicule, **au nom d'une autre entreprise** (usurpation d'identité). Même une fois l'authentification ajoutée, un chargeur connecté pourrait encore se faire passer pour un concurrent.
+
+### A2 à A4 — Ce qui a été mis en place
+
+- **Authentification** (`config/settings.py`) : `TokenAuthentication`, puis `SessionAuthentication`, puis `BasicAuthentication`. Les routes associées sont `api-auth/` (Browsable API) et `api/auth/token/`.
+- **Permission par défaut** : `IsAuthenticated` sur toute l'API.
+- **Permissions personnalisées** (`config/permissions.py`) :
+  - `IsChargeur` vérifie le rôle de l'utilisateur.
+  - `IsOwnerEntrepriseOrAdmin` vérifie l'objet : soit l'entreprise propriétaire est celle de l'utilisateur, soit l'utilisateur a le rôle `admin`. Le rôle est testé **avant** d'accéder à `user.entreprise`, car un admin n'a pas d'entreprise. Le champ propriétaire vaut `entreprise` par défaut et peut être changé par un attribut `owner_field` de la vue.
+- **`ExpeditionViewSet.get_permissions()`** :
+
+  | Action | Permissions |
+  |---|---|
+  | `create` | `IsAuthenticated`, `IsChargeur` |
+  | `update`, `partial_update`, `destroy` | `IsAuthenticated`, `IsOwnerEntrepriseOrAdmin` |
+  | lecture | `IsAuthenticated` |
+
+- **Ne plus faire confiance au client** : `entreprise` est en lecture seule dans le serializer, et `perform_create` utilise l'entreprise de l'utilisateur authentifié. Un chargeur **sans entreprise** reçoit un 403 clair (et non un 500).
+
+### A5 — Matrice de tests 401 / 403
+
+Ces codes ont été observés avec `curl` (`scripts/securite_a5_matrice.sh`). `chargeur_a` s'authentifie par **Token**, les autres comptes par **Basic**. Le cas 10 est joué avant le cas 9, puisque le cas 9 supprime l'expédition de test.
+
+| # | Compte | Requête | Attendu | Observé |
+|---|---|---|---|---|
+| 1 | Anonyme | `GET /api/expeditions/` | 401 | **401** `Authentication credentials were not provided.` + `WWW-Authenticate: Token` |
+| 2 | Token invalide | `GET` avec `Authorization: Token abc` | 401 | **401** `Invalid token.` |
+| 3 | `chargeur_a` | `GET /api/expeditions/` | 200 | **200** |
+| 4 | `transporteur_a` | `POST /api/expeditions/` | 403 | **403** `Reserve aux chargeurs.` |
+| 5 | `chargeur_a` | POST valide (avec `"entreprise": 3` dans le corps) | 201, entreprise = A | **201**, `entreprise = 5` (Carthage Ceramique = A) : la valeur envoyée est ignorée |
+| 6 | `chargeur_a` | PATCH d'une expédition de `chargeur_b` | 403 | **403** `Vous n'etes pas proprietaire de cette ressource.` |
+| 7 | `chargeur_a` | PATCH de sa propre expédition | 200 | **200** |
+| 8 | `chargeur_a` | DELETE de sa propre expédition | 204 | **204** |
+| 9 | `admin_a` | DELETE d'une expédition de test de `chargeur_b` | 204 | **204** |
+| 10 | `transporteur_a` | DELETE de n'importe quelle expédition | 403 | **403** `Vous n'etes pas proprietaire de cette ressource.` |
+
+**Non-régression (AA5) :** une fois authentifiés, `chargeur_a` (expéditions) et `transporteur_a` (véhicules) obtiennent exactement les mêmes codes CRUD et de validation qu'avant la sécurisation. Il y a une seule différence attendue : le POST avec `"entreprise": 2` renvoie maintenant 201 avec l'entreprise de l'utilisateur, car le champ est en lecture seule.
+
+### Questions
+
+**1. Pourquoi le cas 1 renvoie-t-il 401 alors que le cas 4 renvoie 403 ?**
+Le cas 1 est un problème d'**authentification** : l'API ne sait pas qui appelle. **401 Unauthorized** signifie « identifiez-vous », et la réponse contient un en-tête `WWW-Authenticate` qui indique comment le faire.
+Le cas 4 est un problème d'**autorisation** : `transporteur_a` est correctement identifié, mais son rôle ne lui donne pas le droit de créer une expédition. **403 Forbidden** signifie « je sais qui vous êtes, et c'est non » ; se réauthentifier n'y changerait rien.
+
+**2. `SessionAuthentication` en premier : que constate-t-on ?**
+Le cas 1 renvoie **403** `Authentication credentials were not provided.`, **sans** en-tête `WWW-Authenticate`, au lieu de 401.
+DRF construit la réponse à un anonyme à partir du **premier** authentifieur de la liste. `SessionAuthentication` ne définit pas d'en-tête `WWW-Authenticate` (une session s'obtient par un formulaire, pas par un défi HTTP). Or un 401 doit obligatoirement porter cet en-tête : DRF renvoie donc un 403.
+C'est trompeur pour un client mobile ou un ERP, qui ne sait plus s'il doit se (ré)authentifier. Avec `TokenAuthentication` en premier, on obtient un 401 et `WWW-Authenticate: Token`. L'ordre d'origine a été remis.
+
+**3. Un chargeur peut encore modifier le statut de sa propre expédition via PATCH. Est-ce acceptable ?**
+Non. Le statut représente l'avancement réel du transport (publiée, en cours, annulée, et plus tard « livrée »). Si le chargeur peut le changer librement, il peut sauter des étapes, revenir en arrière, ou déclarer « livrée » une expédition qu'aucun transporteur n'a prise en charge. Cela fausse le suivi et pourrait servir à refuser un paiement.
+
+Il faudrait :
+- rendre `statut` **en lecture seule** dans le serializer ;
+- le faire évoluer par des **actions métier dédiées** (`@action` comme `publier`, `annuler`, `confirmer_livraison`), chacune avec sa propre permission (le chargeur publie ou annule ; le transporteur retenu déclare la livraison ; le chargeur confirme) ;
+- mettre en place une **machine à états** qui n'autorise que les transitions valides (publiée → en cours → livrée, annulation seulement avant la prise en charge), et un historique des changements.
+
