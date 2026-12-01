@@ -9,3 +9,6 @@ wheels/
 # Virtual environments
 .venv
 api_body.txt
+
+# Secrets locaux (mots de passe de test, SECRET_KEY) : jamais dans le depot
+.env
