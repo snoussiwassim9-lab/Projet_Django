@@ -1,6 +1,6 @@
 # Vues de l'API REST (DRF), separees des vues MVT de views.py
 from django.shortcuts import get_object_or_404
-from rest_framework import status
+from rest_framework import status, viewsets
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -49,3 +49,9 @@ class VehiculeDetail(APIView):
     def delete(self, request, pk):
         self.get_object(pk).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+# ---------- Meme ressource en ModelViewSet (6 actions CRUD) ----------
+class VehiculeViewSet(viewsets.ModelViewSet):
+    queryset = Vehicule.objects.select_related('entreprise')
+    serializer_class = VehiculeSerializer
