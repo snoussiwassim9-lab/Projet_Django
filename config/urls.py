@@ -2,9 +2,14 @@ from django.contrib import admin
 from django.contrib.auth.views import LoginView, LogoutView
 from django.urls import include, path
 from django.views.generic import RedirectView
+from rest_framework.routers import DefaultRouter
 
 from EntrepriseAPP.views import register
-from ExpeditionAPP.api_views import ExpeditionDetail, ExpeditionList
+from ExpeditionAPP.api_views import ExpeditionViewSet
+# from ExpeditionAPP.api_views import ExpeditionDetail, ExpeditionList  # version APIView (etape A2)
+
+router = DefaultRouter()
+router.register('expeditions', ExpeditionViewSet)
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -18,6 +23,8 @@ urlpatterns = [
     path('register/', register, name='register'),
 
     # API REST (DRF)
-    path('api/expeditions/', ExpeditionList.as_view()),
-    path('api/expeditions/<int:pk>/', ExpeditionDetail.as_view()),
+    # Etape A2 (APIView) remplacee par le router (etape A3) :
+    # path('api/expeditions/', ExpeditionList.as_view()),
+    # path('api/expeditions/<int:pk>/', ExpeditionDetail.as_view()),
+    path('api/', include(router.urls)),
 ]
