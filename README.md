@@ -30,8 +30,14 @@ Le code de l'API est séparé des vues MVT : `serializers.py` et `api_views.py` 
 | PUT | `/api/expeditions/{id}/` | Remplacement complet | 200 / 400 / 404 |
 | PATCH | `/api/expeditions/{id}/` | Modification partielle | 200 / 400 / 404 |
 | DELETE | `/api/expeditions/{id}/` | Suppression (pas de corps dans la réponse) | 204 / 404 |
+| GET | `/api/vehicules/` | Liste des véhicules | 200 |
+| POST | `/api/vehicules/` | Créer un véhicule (immatriculation normalisée par le serveur) | 201 / 400 |
+| GET | `/api/vehicules/{id}/` | Détail | 200 / 404 |
+| PUT | `/api/vehicules/{id}/` | Remplacement complet | 200 / 400 / 404 |
+| PATCH | `/api/vehicules/{id}/` | Modification partielle | 200 / 400 / 404 |
+| DELETE | `/api/vehicules/{id}/` | Suppression (supprime aussi les offres qui utilisent ce véhicule) | 204 / 404 |
 
-Champs en lecture seule : `id`, `reference`, `created_at`, `updated_at`.
+Champs en lecture seule : `id`, `reference` (expéditions), `created_at`, `updated_at`.
 
 Exemple de requête (Git Bash) :
 
@@ -45,9 +51,9 @@ curl -i -X POST http://127.0.0.1:8000/api/expeditions/ \
 
 > Le champ s'appelle `ville_arrive` dans notre modèle (et non `ville_arrivee` comme dans l'énoncé). Nous ne l'avons pas renommé, car l'API doit s'appuyer sur le modèle existant.
 
-Les ressources `vehicules`, `offres` (avec `/api/expeditions/{id}/offres/`) et `entreprises` (lecture seule) seront exposées dans la suite du workshop. Leurs fichiers `serializers.py` et `api_views.py` sont déjà créés.
+Les ressources `offres` (avec `/api/expeditions/{id}/offres/`) et `entreprises` (lecture seule) seront exposées dans la suite du workshop. Leurs fichiers `serializers.py` et `api_views.py` sont déjà créés.
 
-Le script `scripts/api_tests.sh` rejoue tous les tests ci-dessous avec `curl`, une fois le serveur lancé.
+Une fois le serveur lancé, `scripts/api_tests.sh` (expéditions) et `scripts/api_tests_vehicules.sh` (véhicules) rejouent tous les tests ci-dessous avec `curl`.
 
 ---
 
@@ -171,3 +177,72 @@ DRF remplace le formulaire par le serializer. Celui-ci ne reprend que ce qui est
 **6. Le champ `entreprise` est fourni par le client lors du POST : quel problème ?**
 N'importe quel client peut créer, modifier ou réassigner une expédition **au nom de n'importe quelle entreprise** chargeur. Il lui suffit d'envoyer son pk : c'est de l'usurpation d'identité, et un chargeur peut polluer ou détourner les données d'un concurrent.
 L'entreprise devrait être déduite de l'utilisateur authentifié (`request.user.entreprise`), c'est-à-dire déclarée `read_only` dans le serializer et renseignée dans `perform_create()`. Les permissions doivent aussi empêcher de modifier les expéditions d'une autre entreprise. C'est l'objet du workshop de sécurisation (AA6).
+
+---
+
+## Workshop DRF — Ressource Vehicule
+
+Nous avons suivi la même démarche que pour Expedition :
+
+1. le serializer sans validation ;
+2. la version `APIView`, testée **avant** toute correction ;
+3. la correction des règles, chacune écrite une seule fois ;
+4. le refactoring en `ModelViewSet`, enregistré dans le même `DefaultRouter`.
+
+### Inventaire : où vit chaque règle ?
+
+État **initial** du modèle `Vehicule` :
+
+| Règle | validators=[…] | clean() | save() | unique / choices | Absente |
+|---|:-:|:-:|:-:|:-:|:-:|
+| Capacité strictement positive | ☑ `MinValueValidator(1)` | ☐ | ☐ | ☐ | ☐ |
+| Type de véhicule parmi A / B | ☐ | ☐ | ☐ | ☑ `choices` | ☐ |
+| Immatriculation unique (valeur exacte) | ☐ | ☐ | ☐ | ☑ `unique=True` | ☐ |
+| L'entreprise est de type **transporteur** | ☐ | ☐ | ☐ | ☐ | ☑ *(seulement un filtre de liste déroulante dans le formulaire web)* |
+| Même plaque écrite avec une autre casse ou d'autres espaces (`123 tu 4567` = `123TU4567`) | ☐ | ☐ | ☐ | ☐ | ☑ |
+
+Preuve dans le shell : `Vehicule(immatriculation='123 tu 4567', capacite_kg=0, entreprise_id=1).full_clean()` ne signale que `capacite_kg`. Le modèle accepte donc un véhicule appartenant à un chargeur, ainsi qu'une plaque en double écrite autrement.
+
+### Tests CRUD
+
+Ces codes ont été observés avec `curl` (`scripts/api_tests_vehicules.sh`). Ils sont **identiques** avec `APIView` et avec `ModelViewSet` + router.
+
+| # | Requête | Attendu | Observé (APIView) | Observé (ViewSet) |
+|---|---|---|---|---|
+| 1 | `GET /api/vehicules/` | 200 + liste JSON | **200** (5 éléments) | **200** |
+| 2 | POST avec un jeu de données valide | 201 | **201** | **201** |
+| 3 | POST avec `capacite_kg = 0` | 400 | **400** | **400** |
+| 4 | `GET /api/vehicules/{id}/` | 200 | **200** | **200** |
+| 5 | `GET /api/vehicules/9999/` | 404 | **404** | **404** |
+| 6 | PUT avec toutes les données | 200 | **200** | **200** |
+| 7 | PUT incomplet (`{"Disponible": false}`) | 400 | **400** (3 champs « required ») | **400** |
+| 8 | `PATCH {"Disponible": false}` | 200 | **200** | **200** |
+| 9 | `DELETE /api/vehicules/{id}/` | 204 sans corps | **204** | **204** |
+| 10 | DELETE du même id une seconde fois | 404 | **404** | **404** |
+
+### L'API applique-t-elle les règles ?
+
+| # | Requête | Observé **avant** correction | Explication | Observé **après** correction |
+|---|---|---|---|---|
+| 1 | POST jeu de données valide | **201** | — | **201** |
+| 2 | POST `capacite_kg = 0` | **400** | Le validateur du champ est repris par DRF | **400** |
+| 3 | POST `capacite_kg = -5` | **400** | Idem | **400** |
+| 4 | POST `type_vehicule = "Z"` | **400** `"Z" is not a valid choice.` | `choices` est repris par DRF | **400** |
+| 5 | POST avec une entreprise **chargeur** (pk 1) | **201** ⚠ enregistré | Règle absente du modèle | **400** `Un vehicule ne peut appartenir qu'a une entreprise transporteur.` |
+| 6 | POST `immatriculation = "123TU4567"` (existante) | **400** `already exists` | `unique=True` est repris par DRF (`UniqueValidator`) | **400** |
+| 7 | POST `immatriculation = " 123 tu 4567 "` | **201** ⚠ doublon enregistré | `unique` ne compare que la valeur exacte | **400** `Un vehicule immatricule 123TU4567 existe deja.` |
+| 8 | `PATCH /api/vehicules/1/ {"entreprise": 1}` | **200** ⚠ véhicule donné à un chargeur | Règle absente | **400** |
+| 9 | `PATCH /api/vehicules/1/ {"immatriculation": " 234 tu 5678 "}` | **200** ⚠ doublon de `234TU5678` | Idem | **400** |
+| 10 | `PATCH /api/vehicules/1/ {"immatriculation": "123 tu 4567"}` (sa propre plaque) | **200** (enregistrée `123 tu 4567`) | — | **200**, enregistrée sous la forme normalisée `123TU4567` |
+
+Les véhicules incohérents créés avec un 201 ont été supprimés aussitôt (DELETE).
+
+### Corrections appliquées (chaque règle écrite une seule fois)
+
+| Règle | Où elle vit maintenant | Pourquoi |
+|---|---|---|
+| Capacité > 0, type A / B, plaque unique | Modèle (`validators`, `choices`, `unique`), inchangé | Déjà repris automatiquement par DRF, l'admin et les formulaires |
+| Entreprise transporteur | Modèle : `Vehicule.clean()` (nouveau, sans migration). `VehiculeSerializer.validate()` l'appelle sur une **copie** de l'instance et convertit l'erreur en 400 | C'est une règle **métier** sur une relation. Placée dans le modèle, elle protège aussi l'admin et le formulaire web, qui appellent `full_clean()` |
+| Plaque sans doublon, casse et espaces ignorés | Serializer : `validate_immatriculation()` normalise la plaque (`" 123 tu 4567 "` → `"123TU4567"`) et cherche un doublon sur la forme normalisée de toutes les plaques (`Upper(Replace(...))`), en excluant le véhicule modifié | C'est une règle de **saisie** propre à l'API. Elle s'exécute après `UniqueValidator`, qui ne voit que la valeur brute ; c'est pourquoi elle refait la vérification sur la forme normalisée |
+
+Comme pour Expedition, la validation ne passe pas par `save()`. Une règle cachée dans `save()` donnerait un 500 au lieu d'un 400 lisible.
