@@ -7,6 +7,7 @@ from rest_framework.routers import DefaultRouter
 from EntrepriseAPP.views import register
 from ExpeditionAPP.api_views import ExpeditionViewSet
 # from ExpeditionAPP.api_views import ExpeditionDetail, ExpeditionList  # version APIView (etape A2)
+from VehiculeAPP.api_views import VehiculeDetail, VehiculeList
 
 router = DefaultRouter()
 router.register('expeditions', ExpeditionViewSet)
@@ -26,5 +27,7 @@ urlpatterns = [
     # Etape A2 (APIView) remplacee par le router (etape A3) :
     # path('api/expeditions/', ExpeditionList.as_view()),
     # path('api/expeditions/<int:pk>/', ExpeditionDetail.as_view()),
+    path('api/vehicules/', VehiculeList.as_view()),
+    path('api/vehicules/<int:pk>/', VehiculeDetail.as_view()),
     path('api/', include(router.urls)),
 ]

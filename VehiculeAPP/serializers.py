@@ -1,3 +1,10 @@
 from rest_framework import serializers
 
-# Serializers de l'API REST (completes dans la suite du workshop DRF)
+from .models import Vehicule
+
+
+class VehiculeSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Vehicule
+        fields = '__all__'
+        read_only_fields = ['created_at', 'updated_at']
