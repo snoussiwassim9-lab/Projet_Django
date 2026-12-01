@@ -1,8 +1,11 @@
 # Vues de l'API REST (DRF), separees des vues MVT de views.py
 from django.shortcuts import get_object_or_404
 from rest_framework import status, viewsets
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+from config.permissions import IsChargeur, IsOwnerEntrepriseOrAdmin
 
 from .models import Expedition
 from .serializers import ExpeditionSerializer
@@ -55,3 +58,15 @@ class ExpeditionDetail(APIView):
 class ExpeditionViewSet(viewsets.ModelViewSet):
     queryset = Expedition.objects.all()
     serializer_class = ExpeditionSerializer
+
+    def get_permissions(self):
+        # Matrice des droits :
+        #   lecture                         -> tout utilisateur authentifie
+        #   creation                        -> chargeur
+        #   modification / suppression      -> chargeur proprietaire, ou admin
+        if self.action == 'create':
+            return [IsAuthenticated(), IsChargeur()]
+        if self.action in ('update', 'partial_update', 'destroy'):
+            # has_object_permission est appelee par self.get_object()
+            return [IsAuthenticated(), IsOwnerEntrepriseOrAdmin()]
+        return [IsAuthenticated()]
