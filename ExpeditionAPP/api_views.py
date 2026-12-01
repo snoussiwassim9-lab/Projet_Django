@@ -1,11 +1,13 @@
 # Vues de l'API REST (DRF), separees des vues MVT de views.py
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.shortcuts import get_object_or_404
-from rest_framework import status, viewsets
+from rest_framework import serializers, status, viewsets
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from config.permissions import IsChargeur, IsOwnerEntrepriseOrAdmin
+from config.permissions import IsChargeur, IsOwnerEntrepriseOrAdmin, entreprise_de
 
 from .models import Expedition
 from .serializers import ExpeditionSerializer
@@ -70,3 +72,18 @@ class ExpeditionViewSet(viewsets.ModelViewSet):
             # has_object_permission est appelee par self.get_object()
             return [IsAuthenticated(), IsOwnerEntrepriseOrAdmin()]
         return [IsAuthenticated()]
+
+    def perform_create(self, serializer):
+        # Ne plus faire confiance au client : l'entreprise vient de l'utilisateur
+        # authentifie ; une valeur "entreprise" envoyee dans le corps est ignoree.
+        entreprise = entreprise_de(self.request.user)
+        if entreprise is None:
+            raise PermissionDenied("Votre compte n'est lie a aucune entreprise.")
+        try:
+            serializer.save(entreprise=entreprise)
+        except DjangoValidationError as exc:
+            # Expedition.save() appelle full_clean() (ex. entreprise qui n'est pas
+            # de type chargeur) : on renvoie un 400 lisible plutot qu'un 500.
+            raise serializers.ValidationError(
+                exc.message_dict if hasattr(exc, 'error_dict') else exc.messages
+            )

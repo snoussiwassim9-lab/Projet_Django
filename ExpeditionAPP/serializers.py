@@ -21,7 +21,8 @@ class ExpeditionSerializer(serializers.ModelSerializer):
     class Meta:
         model = Expedition
         fields = '__all__'
-        read_only_fields = ['reference', 'created_at', 'updated_at']
+        # entreprise : deduite de l'utilisateur authentifie (perform_create), jamais du client
+        read_only_fields = ['reference', 'entreprise', 'created_at', 'updated_at']
         extra_kwargs = {'poids_kg': {'error_messages': {'min_value': _POIDS_MIN_MESSAGE}}}
 
     # c) Regle de saisie propre a l'API : pas de date dans le passe.
