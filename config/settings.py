@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     'VehiculeAPP',
     'ExpeditionAPP',
     'rest_framework',
+    'rest_framework.authtoken',
     'django_filters',
 ]
 
@@ -132,3 +133,13 @@ AUTH_USER_MODEL = 'EntrepriseAPP.Utilisateur'
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'expeditions:liste'
 LOGOUT_REDIRECT_URL = 'login'
+
+REST_FRAMEWORK = {
+    # L'ordre compte : le PREMIER authentifieur decide de la reponse a un anonyme
+    # (Token -> 401 + WWW-Authenticate ; Session en premier -> 403).
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'rest_framework.authentication.TokenAuthentication',
+        'rest_framework.authentication.SessionAuthentication',
+        'rest_framework.authentication.BasicAuthentication',
+    ],
+}
