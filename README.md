@@ -246,3 +246,42 @@ Les véhicules incohérents créés avec un 201 ont été supprimés aussitôt (
 | Plaque sans doublon, casse et espaces ignorés | Serializer : `validate_immatriculation()` normalise la plaque (`" 123 tu 4567 "` → `"123TU4567"`) et cherche un doublon sur la forme normalisée de toutes les plaques (`Upper(Replace(...))`), en excluant le véhicule modifié | C'est une règle de **saisie** propre à l'API. Elle s'exécute après `UniqueValidator`, qui ne voit que la valeur brute ; c'est pourquoi elle refait la vérification sur la forme normalisée |
 
 Comme pour Expedition, la validation ne passe pas par `save()`. Une règle cachée dans `save()` donnerait un 500 au lieu d'un 400 lisible.
+
+---
+
+## Workshop Sécurité — Partie A
+
+### Comptes de test
+
+Ces comptes sont créés par `uv run python scripts/create_test_accounts.py`. Leurs mots de passe sont générés aléatoirement et stockés **uniquement** dans le fichier local `.env`, qui est ignoré par git. Ils ne figurent jamais dans le dépôt.
+
+| Compte | Rôle (`role`) | Entreprise liée |
+|---|---|---|
+| `chargeur_a` | chargeur (`c`) | Carthage Ceramique SARL (pk 5) |
+| `chargeur_b` | chargeur (`c`) | Medjerda Agro (pk 3) |
+| `transporteur_a` | transporteur (`t`) | Cap Bon Logistique (pk 6) |
+| `transporteur_b` | transporteur (`t`) | Sahel Transport (pk 4) |
+| `admin_a` | administrateur (`admin`) | — |
+
+> Dans notre modèle `Utilisateur`, les rôles sont stockés sous les codes `c`, `t` et `admin`, et non `chargeur`, `transporteur` et `administrateur` comme dans l'énoncé. Les permissions comparent donc ces codes.
+
+### A1 — Constat : l'API est ouverte
+
+Toutes les requêtes ci-dessous sont **anonymes** : pas de `-u`, pas d'en-tête `Authorization`. Le script `scripts/securite_a1_constat.sh` permet de les rejouer, après avoir sauvegardé la base. Voici les résultats observés :
+
+| Requête anonyme | Observé |
+|---|---|
+| `GET /api/expeditions/` | **200** : toutes les expéditions sont lisibles |
+| `POST /api/expeditions/` (expédition de test, `entreprise: 1`) | **201** : créée |
+| `DELETE /api/expeditions/{id_de_test}/` | **204** : supprimée |
+| `POST /api/expeditions/` avec `"entreprise": 5` (Carthage Ceramique, entreprise de `chargeur_a`) | **201** : publiée au nom de cette entreprise |
+| `PATCH /api/expeditions/1/ {"statut": "a"}` (expédition réelle) | **200** : annulée |
+| `DELETE /api/expeditions/2/` (expédition réelle d'un chargeur) | **204** : supprimée |
+| `POST /api/vehicules/` avec `"entreprise": 6` (Cap Bon Logistique) | **201** : véhicule ajouté à la flotte d'une autre entreprise |
+| `DELETE /api/vehicules/5/` (véhicule de Sahel Transport) | **204** : supprimé |
+
+**Trois failles observées :**
+
+1. **Aucune authentification.** N'importe qui, sans compte, peut lire, créer, modifier et supprimer toutes les ressources de l'API. L'API ne sait pas *qui* l'appelle, donc elle ne peut ni tracer ni bloquer quoi que ce soit.
+2. **Aucune autorisation (ni par rôle, ni par propriétaire).** Rien ne vérifie *ce que* l'appelant a le droit de faire. Un client peut supprimer ou modifier les expéditions et les véhicules des autres entreprises (`DELETE /api/expeditions/2/` → 204). Rien n'empêche non plus un transporteur de créer une expédition, ou un chargeur de créer un véhicule : le rôle n'est jamais contrôlé.
+3. **C'est le client qui choisit le champ `entreprise`.** Le propriétaire de la ressource est lu dans le corps de la requête au lieu d'être déduit de l'utilisateur authentifié. N'importe qui peut donc publier une expédition, ou enregistrer un véhicule, **au nom d'une autre entreprise** (usurpation d'identité). Même une fois l'authentification ajoutée, un chargeur connecté pourrait encore se faire passer pour un concurrent.
