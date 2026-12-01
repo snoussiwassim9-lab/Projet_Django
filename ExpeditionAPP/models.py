@@ -1,3 +1,4 @@
+from decimal import Decimal
 from django.db import models
 from django.core.validators import MinLengthValidator, MaxLengthValidator, RegexValidator, MinValueValidator
 from django.core.exceptions import ValidationError
@@ -12,8 +13,8 @@ class Expedition(models.Model):
     poids_kg = models.DecimalField(
         max_digits=10,
         decimal_places=3,
-        validators=[MinValueValidator(0)]
-)
+        validators=[MinValueValidator(Decimal('0.001'), message="Le poids doit etre strictement positif.")],
+    )
     date_souhaitee=models.DateField()
     description=models.TextField()
     statut=models.CharField(max_length=50,choices = [('a','annulle'),('e','encours'),('p','publiee')],default='e')
